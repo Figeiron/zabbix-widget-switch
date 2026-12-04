@@ -2360,6 +2360,7 @@
 		'in_discards_item_pattern',
 		'out_discards_item_pattern',
 		'speed_item_pattern',
+		'status_item_pattern',
 		'summary_software_item_key',
 		'summary_vlans_item_key',
 		'summary_cpu_item_key',

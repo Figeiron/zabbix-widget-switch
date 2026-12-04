@@ -98,6 +98,22 @@ $css = implode('', [
 	'.port24-summary-live-state{max-width:300px;}',
 	'.port24-summary-bars .port24-tip-state-row{margin:0 0 8px 0;}',
 	'.port24-summary-bars .port24-tip-state-row:last-child{margin-bottom:0;}',
+	'.port24-switch{background:#1b1e22;border:1px solid #2c3136;box-shadow:none;}',
+	'.port24-head{color:#9aa3ad;letter-spacing:.02em;text-transform:none;font-size:calc(12px * var(--port24-scale));}',
+	'.port24-brand{font-weight:500;color:#e3e7eb;}',
+	'.port24-host,.port24-head-legend{background:transparent;border-color:#33393f;color:#c3cad1;}',
+	'.port24-card{background:transparent;border:1px solid transparent;border-radius:4px;box-shadow:none!important;min-height:calc(42px * var(--port24-scale));padding:calc(3px * var(--port24-scale)) calc(3px * var(--port24-scale)) calc(13px * var(--port24-scale));}',
+	'.port24-card:hover{border-color:#3d444b;background:#23272c;}',
+	'.port24-jack,.port24-jack-sfp{height:calc(20px * var(--port24-scale));border:1px solid #4a525a;border-radius:3px;background:#121417;box-shadow:none;}',
+	'.port24-jack:before{left:30%;right:30%;top:calc(3px * var(--port24-scale));height:calc(4px * var(--port24-scale));background:transparent;border:1px solid #4a525a;border-top:0;border-radius:0 0 2px 2px;clip-path:none;}',
+	'.port24-jack:after,.port24-jack-sfp:after{display:none;}',
+	'.port24-jack-sfp:before{left:calc(3px * var(--port24-scale));right:calc(3px * var(--port24-scale));top:calc(4px * var(--port24-scale));height:calc(10px * var(--port24-scale));background:transparent;border:1px solid #3a4148;box-shadow:none;}',
+	'.port24-led{left:calc(5px * var(--port24-scale));right:calc(5px * var(--port24-scale));top:calc(26px * var(--port24-scale));width:auto;height:2px;border-radius:1px;box-shadow:none!important;}',
+	'.port24-label{color:#7d8790;font-size:calc(10px * var(--port24-scale));bottom:calc(1px * var(--port24-scale));}',
+	'.port24-link-up .port24-jack,.port24-link-up .port24-jack-sfp{border-color:#5d666f;}',
+	'.port24-link-up .port24-label{color:#c3cad1;}',
+	'.port24-heatmap{box-shadow:none!important;}',
+	'.port24-tip-desc{font-size:12px;color:#9aa3ad;margin-left:6px;font-weight:400;}',
 	'.port24-denied{display:inline-block;padding:10px 12px;border:1px solid #e7b7b7;border-radius:6px;background:#fff5f5;color:#9b2c2c;font-size:13px;}'
 ]);
 
@@ -229,6 +245,14 @@ $make_card = static function(array $port) use ($show_utilization_overlay, $util_
 		$state = _('OK');
 	}
 	$port_type = !empty($port['is_sfp']) ? 'SFP' : 'RJ45';
+	$port_desc = trim((string) ($port['description'] ?? ''));
+	$port_link = (string) ($port['link_state'] ?? 'unknown');
+	$port_title = (string) $port['name'].($port_desc !== '' ? ' — '.$port_desc : '');
+	if ($port_link !== 'unknown') {
+		$port_title .= "\n".($port_link === 'up' ? _('Link up') : _('Link down'));
+	}
+	$port_live_name = $port_title === '' ? 'Port' : str_replace("\n", ' · ', $port_title);
+	$port_short = preg_match('/(\d+)$/', (string) $port['name'], $m) === 1 ? $m[1] : (string) $port['name'];
 	$tooltip = $port['name']."\n".sprintf(_('State: %s'), $state);
 	$tooltip .= "\n".sprintf(_('Type: %s'), $port_type);
 	if (isset($port['utilization_percent']) && $port['utilization_percent'] !== null) {
@@ -398,7 +422,7 @@ $make_card = static function(array $port) use ($show_utilization_overlay, $util_
 							.'0 0 calc(20px * var(--port24-scale)) '.$display_color.';'
 						)
 				)
-				->addItem((new CDiv($port['name']))->addClass('port24-label'));
+				->addItem((new CDiv($port_short))->addClass('port24-label'));
 	if ($show_utilization_overlay) {
 		$content->addItem(
 			(new CDiv(
@@ -421,8 +445,10 @@ $make_card = static function(array $port) use ($show_utilization_overlay, $util_
 
 	$card
 		->addClass('port24-card')
+		->addClass('port24-link-'.(string) ($port['link_state'] ?? 'unknown'))
 		->setAttribute('style', '--port-color: '.$display_color.';')
-		->setAttribute('data-port-name', (string) $port['name'])
+		->setAttribute('title', $port_title)
+		->setAttribute('data-port-name', $port_live_name)
 		->setAttribute('onmouseenter', $live_select_js)
 		->setAttribute('onclick', $live_select_js)
 		->setAttribute('onfocus', $live_select_js);
@@ -489,9 +515,15 @@ $make_card = static function(array $port) use ($show_utilization_overlay, $util_
 				->addItem($card);
 		};
 
+$port_order = (int) ($data['port_order'] ?? 0);
+$main_grid_style = 'grid-template-columns:repeat('.$columns.',minmax(0,1fr));';
+if ($port_order === 1) {
+	$main_grid_style = 'grid-template-columns:repeat('.(int) ceil(count($utp_ports) / $row_count).',minmax(0,1fr));'
+		.'grid-template-rows:repeat('.$row_count.',auto);grid-auto-flow:column;';
+}
 $main_grid = (new CDiv())
 	->addClass('port24-grid')
-	->setAttribute('style', 'grid-template-columns:repeat('.$columns.',minmax(0,1fr));');
+	->setAttribute('style', $main_grid_style);
 
 foreach ($utp_ports as $port) {
 	$main_grid->addItem($make_card($port));
@@ -515,6 +547,7 @@ if ($sfp_ports !== []) {
 			'grid-template-columns:repeat('
 			.$sfp_columns
 			.',minmax(calc(56px * var(--port24-scale)),calc(72px * var(--port24-scale))));'
+			.($port_order === 1 ? 'grid-template-rows:repeat('.$row_count.',auto);grid-auto-flow:column;' : '')
 		);
 
 	foreach ($sfp_ports as $port) {
@@ -576,6 +609,10 @@ if ($show_utilization_overlay) {
 	foreach ($utp_ports as $index => $port) {
 		$row = intdiv((int) $index, $columns) + 1;
 		$col = ((int) $index % $columns) + 1;
+		if ($port_order === 1) {
+			$row = ((int) $index % $row_count) + 1;
+			$col = intdiv((int) $index, $row_count) + 1;
+		}
 		$util_slot_grid->addItem($make_util_cell(
 			$port,
 			'grid-column:'.$col.';grid-row:'.$row.';'
@@ -935,7 +972,7 @@ $live_script = <<<JS
 				return;
 			}
 
-			titleNode.textContent = name;
+			titleNode.textContent = card.getAttribute('data-port-name') || name;
 			inSpark.innerHTML = '';
 			outSpark.innerHTML = '';
 			inSpark.appendChild(makeSpark(

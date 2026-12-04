@@ -23,6 +23,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 	private const SPEED_UNIT_MBPS = 0;
 	private const SPEED_UNIT_BITS = 1;
 	private const MAX_SPEED_PATTERN_LENGTH = 40;
+	private const LINK_1G_COLOR = '#4CAF50';
+	private const LINK_100M_COLOR = '#F0A030';
+	private const LINK_DOWN_COLOR = '#3A4049';
 	private const TRAFFIC_POINTS = 24;
 	private const TRAFFIC_LOOKBACK_SECONDS = 1800;
 	private const COUNTER_LOOKBACK_SECONDS = 86400;
@@ -69,6 +72,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$summary_fan_item_key = $this->sanitizeItemPattern((string) ($this->fields_values['summary_fan_item_key'] ?? ''), '');
 		$summary_uptime_item_key = $this->sanitizeItemPattern((string) ($this->fields_values['summary_uptime_item_key'] ?? ''), '');
 		$summary_serial_item_key = $this->sanitizeItemPattern((string) ($this->fields_values['summary_serial_item_key'] ?? ''), '');
+		$status_pattern = trim((string) ($this->fields_values['status_item_pattern'] ?? ''));
+		$status_pattern = substr($status_pattern, 0, 255);
+		$port_order = ((int) ($this->fields_values['port_order'] ?? 0)) === 1 ? 1 : 0;
 		$speed_pattern = substr($speed_pattern, 0, self::MAX_SPEED_PATTERN_LENGTH);
 		$speed_pattern_alt = $this->getAlternateSpeedPattern($speed_pattern);
 		$utilization_overlay_enabled = ((int) ($this->fields_values['utilization_overlay_enabled'] ?? 1)) === 1 ? 1 : 0;
@@ -138,6 +144,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 					'summary_uptime_item_key' => $summary_uptime_item_key,
 					'summary_serial_item_key' => $summary_serial_item_key,
 					'speed_item_pattern' => $speed_pattern,
+				'port_order' => $port_order,
 				'speed_unit_mode' => $speed_unit_mode,
 				'utilization_overlay_enabled' => $utilization_overlay_enabled,
 				'utilization_low_threshold' => $util_low_threshold,
@@ -187,7 +194,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'in_errors_item_key' => $in_errors_pattern,
 				'out_errors_item_key' => $out_errors_pattern,
 				'in_discards_item_key' => $in_discards_pattern,
-				'out_discards_item_key' => $out_discards_pattern
+				'out_discards_item_key' => $out_discards_pattern,
+				'status_item_key' => $status_pattern
 			],
 			$layout,
 			$port_index_start,
@@ -273,6 +281,15 @@ class WidgetView extends CControllerDashboardWidgetView {
 				$port_group,
 				$port_position
 			);
+			$port['status_item_key'] = $status_pattern !== ''
+				? $this->resolvePortItemKey(
+					$status_pattern,
+					$mapped_port_index,
+					$wildcard_key_plans['status_item_key'] ?? [],
+					$port_group,
+					$port_position
+				)
+				: '';
 		}
 		unset($port);
 		$traffic_series = $this->loadTrafficSeries($hostid, $ports);
@@ -294,6 +311,14 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$ports
 		), static fn(string $key): bool => $key !== ''))));
 		$state_bars = $this->loadTriggerStateBars($ports, $trigger_meta);
+		$status_values = $this->loadLatestItemValues($hostid, array_values(array_unique(array_filter(array_map(
+			static fn(array $port): string => (string) ($port['status_item_key'] ?? ''),
+			$ports
+		), static fn(string $key): bool => $key !== ''))));
+		$port_tags = $this->loadItemTags($hostid, array_values(array_unique(array_filter(array_map(
+			static fn(array $port): string => (string) ($port['traffic_in_item_key'] ?? ''),
+			$ports
+		), static fn(string $key): bool => $key !== ''))));
 
 		foreach ($ports as &$port) {
 			$port['traffic_in_series'] = $traffic_series[$port['traffic_in_item_key']] ?? [];
@@ -340,6 +365,25 @@ class WidgetView extends CControllerDashboardWidgetView {
 			}
 			else {
 				$port['active_color'] = $port['trigger_ok_color'];
+			}
+			$tags = $port_tags[(string) ($port['traffic_in_item_key'] ?? '')] ?? [];
+			$port['description'] = (string) ($tags['description'] ?? '');
+			$port['ifname'] = (string) ($tags['interface'] ?? '');
+			if ($port['ifname'] !== '' && preg_match('/^Port \d+$/', (string) $port['name']) === 1) {
+				$port['name'] = $port['ifname'];
+			}
+			$port['link_state'] = 'unknown';
+			$status_key = (string) ($port['status_item_key'] ?? '');
+			if ($status_key !== '' && array_key_exists($status_key, $status_values)) {
+				$port['link_state'] = ((int) $status_values[$status_key] === 1) ? 'up' : 'down';
+				if ($port['link_state'] === 'down') {
+					$port['active_color'] = self::LINK_DOWN_COLOR;
+				}
+				elseif (!$port['is_problem']) {
+					$port['active_color'] = ($speed_bps > 0.0 && $speed_bps < 1000000000.0)
+						? self::LINK_100M_COLOR
+						: self::LINK_1G_COLOR;
+				}
 			}
 			$port['state_24h'] = $state_bars[$port['triggerid']] ?? [];
 			$in_errors_delta = (float) ($counter_deltas[$port['in_errors_item_key']]['delta'] ?? 0.0);
@@ -411,6 +455,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'summary_uptime_item_key' => $summary_uptime_item_key,
 				'summary_serial_item_key' => $summary_serial_item_key,
 				'speed_item_pattern' => $speed_pattern,
+				'port_order' => $port_order,
 				'speed_unit_mode' => $speed_unit_mode,
 				'utilization_overlay_enabled' => $utilization_overlay_enabled,
 				'utilization_low_threshold' => $util_low_threshold,
@@ -1020,6 +1065,33 @@ class WidgetView extends CControllerDashboardWidgetView {
 				$series[] = (float) $point['value'];
 			}
 			$result[$key] = $series;
+		}
+
+		return $result;
+	}
+
+	private function loadItemTags(string $hostid, array $keys): array {
+		if ($hostid === '' || $keys === []) {
+			return [];
+		}
+
+		$rows = API::Item()->get([
+			'output' => ['key_'],
+			'selectTags' => ['tag', 'value'],
+			'hostids' => [$hostid],
+			'filter' => ['key_' => $keys]
+		]);
+
+		$result = [];
+		foreach ($rows as $row) {
+			$key = (string) ($row['key_'] ?? '');
+			if ($key === '') {
+				continue;
+			}
+			$result[$key] = [];
+			foreach (($row['tags'] ?? []) as $tag) {
+				$result[$key][(string) $tag['tag']] = trim((string) $tag['value']);
+			}
 		}
 
 		return $result;

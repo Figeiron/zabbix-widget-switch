@@ -116,6 +116,16 @@ class WidgetForm extends CWidgetForm {
 			]))->setDefault(1)
 		);
 		$this->addField(
+			(new CWidgetFieldTextBox('status_item_pattern', _('Oper status item pattern')))
+				->setDefault('')
+		);
+		$this->addField(
+			(new CWidgetFieldSelect('port_order', _('Port order'), [
+				0 => _('Row by row (1-24 / 25-48)'),
+				1 => _('Odd top, even bottom (Cisco)')
+			]))->setDefault(0)
+		);
+		$this->addField(
 			(new CWidgetFieldTextBox('speed_item_pattern', _('Speed item pattern')))
 				->setDefault(self::DEFAULT_SPEED_PATTERN)
 		);

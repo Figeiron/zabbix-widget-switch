@@ -31,6 +31,8 @@ $form->addField(new CWidgetFieldTextBoxView($data['fields']['summary_fan_item_ke
 $form->addField(new CWidgetFieldTextBoxView($data['fields']['summary_uptime_item_key']));
 $form->addField(new CWidgetFieldTextBoxView($data['fields']['summary_serial_item_key']));
 $form->addField(new CWidgetFieldSelectView($data['fields']['utilization_overlay_enabled']));
+$form->addField(new CWidgetFieldTextBoxView($data['fields']['status_item_pattern']));
+$form->addField(new CWidgetFieldSelectView($data['fields']['port_order']));
 $form->addField(new CWidgetFieldTextBoxView($data['fields']['speed_item_pattern']));
 $form->addField(new CWidgetFieldSelectView($data['fields']['speed_unit_mode']));
 $form->addField(new CWidgetFieldTextBoxView($data['fields']['utilization_low_threshold']));
