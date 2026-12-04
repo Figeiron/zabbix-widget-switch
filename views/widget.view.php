@@ -817,7 +817,9 @@ $summary_panel = (new CDiv())
 	->addItem($summary_grid)
 	->addItem($live);
 
-$switch->addItem($summary_panel);
+if ((int) ($data['summary_panel_enabled'] ?? 1) === 1) {
+	$switch->addItem($summary_panel);
+}
 $container->addItem($switch);
 if (isset($util_wrap) && $util_wrap instanceof CDiv) {
 	$container->addItem($util_wrap);

@@ -75,6 +75,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$status_pattern = trim((string) ($this->fields_values['status_item_pattern'] ?? ''));
 		$status_pattern = substr($status_pattern, 0, 255);
 		$port_order = ((int) ($this->fields_values['port_order'] ?? 0)) === 1 ? 1 : 0;
+		$summary_panel_enabled = ((int) ($this->fields_values['summary_panel_enabled'] ?? 1)) === 0 ? 0 : 1;
 		$speed_pattern = substr($speed_pattern, 0, self::MAX_SPEED_PATTERN_LENGTH);
 		$speed_pattern_alt = $this->getAlternateSpeedPattern($speed_pattern);
 		$utilization_overlay_enabled = ((int) ($this->fields_values['utilization_overlay_enabled'] ?? 1)) === 1 ? 1 : 0;
@@ -145,6 +146,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 					'summary_serial_item_key' => $summary_serial_item_key,
 					'speed_item_pattern' => $speed_pattern,
 				'port_order' => $port_order,
+				'summary_panel_enabled' => $summary_panel_enabled,
 				'speed_unit_mode' => $speed_unit_mode,
 				'utilization_overlay_enabled' => $utilization_overlay_enabled,
 				'utilization_low_threshold' => $util_low_threshold,
@@ -456,6 +458,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'summary_serial_item_key' => $summary_serial_item_key,
 				'speed_item_pattern' => $speed_pattern,
 				'port_order' => $port_order,
+				'summary_panel_enabled' => $summary_panel_enabled,
 				'speed_unit_mode' => $speed_unit_mode,
 				'utilization_overlay_enabled' => $utilization_overlay_enabled,
 				'utilization_low_threshold' => $util_low_threshold,

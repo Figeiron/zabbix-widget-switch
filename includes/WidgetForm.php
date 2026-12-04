@@ -120,6 +120,12 @@ class WidgetForm extends CWidgetForm {
 				->setDefault('')
 		);
 		$this->addField(
+			(new CWidgetFieldSelect('summary_panel_enabled', _('Show summary panel'), [
+				0 => _('No'),
+				1 => _('Yes')
+			]))->setDefault(1)
+		);
+		$this->addField(
 			(new CWidgetFieldSelect('port_order', _('Port order'), [
 				0 => _('Row by row (1-24 / 25-48)'),
 				1 => _('Odd top, even bottom (Cisco)')
