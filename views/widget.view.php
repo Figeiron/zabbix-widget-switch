@@ -441,6 +441,9 @@ $make_card = static function(array $port) use ($show_utilization_overlay, $util_
 
 	if ($port['url'] !== '') {
 		$card = new CLink($content, $port['url']);
+		if (!empty($port['opens_graph'])) {
+			$card->setTarget('_blank');
+		}
 	}
 	else {
 		$card = new CDiv($content);

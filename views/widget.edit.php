@@ -35,6 +35,7 @@ $form->addField(new CWidgetFieldTextBoxView($data['fields']['summary_serial_item
 $form->addField(new CWidgetFieldSelectView($data['fields']['utilization_overlay_enabled']));
 $form->addField(new CWidgetFieldTextBoxView($data['fields']['status_item_pattern']));
 $form->addField(new CWidgetFieldSelectView($data['fields']['port_order']));
+$form->addField(new CWidgetFieldSelectView($data['fields']['port_click_action']));
 $form->addField(new CWidgetFieldSelectView($data['fields']['summary_panel_enabled']));
 $form->addField(new CWidgetFieldTextBoxView($data['fields']['speed_item_pattern']));
 $form->addField(new CWidgetFieldSelectView($data['fields']['speed_unit_mode']));

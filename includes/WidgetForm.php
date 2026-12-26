@@ -140,6 +140,12 @@ class WidgetForm extends CWidgetForm {
 			]))->setDefault(0)
 		);
 		$this->addField(
+			(new CWidgetFieldSelect('port_click_action', _('Click on port opens'), [
+				0 => _('Trigger problems'),
+				1 => _('Traffic graph')
+			]))->setDefault(1)
+		);
+		$this->addField(
 			(new CWidgetFieldTextBox('speed_item_pattern', _('Speed item pattern')))
 				->setDefault(self::DEFAULT_SPEED_PATTERN)
 		);

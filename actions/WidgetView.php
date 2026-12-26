@@ -39,6 +39,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 	private const MAX_INTERFACE_INDEX = 2147483647;
 
 	private array $host_item_keys_cache = [];
+	private array $traffic_itemids = [];
 	protected function doAction(): void {
 		$layout = $this->getLayout();
 		$host = $this->getResolvedHost();
@@ -357,7 +358,24 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$ports
 		), static fn(string $key): bool => $key !== ''))));
 
+		$open_graph = ((int) ($this->fields_values['port_click_action'] ?? 1)) === 1;
+
 		foreach ($ports as &$port) {
+			$port['opens_graph'] = false;
+			if ($open_graph) {
+				$graph_itemids = array_values(array_unique(array_filter([
+					$this->traffic_itemids[$port['traffic_in_item_key']] ?? '',
+					$this->traffic_itemids[$port['traffic_out_item_key']] ?? ''
+				])));
+				if ($graph_itemids !== []) {
+					$port['url'] = 'history.php?'.http_build_query([
+						'action' => 'batchgraph',
+						'graphtype' => 0,
+						'itemids' => $graph_itemids
+					]);
+					$port['opens_graph'] = true;
+				}
+			}
 			$port['traffic_in_series'] = $traffic_series[$port['traffic_in_item_key']] ?? [];
 			$port['traffic_out_series'] = $traffic_series[$port['traffic_out_item_key']] ?? [];
 			$in_last = $port['traffic_in_series'] !== []
@@ -1102,6 +1120,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			if (!in_array($value_type, [0, 3], true)) {
 				continue;
 			}
+			$this->traffic_itemids[$key] = (string) $row['itemid'];
 
 			$history = API::History()->get([
 				'output' => ['clock', 'value'],
