@@ -70,6 +70,14 @@ class WidgetForm extends CWidgetForm {
 				->setDefault((string) self::DEFAULT_SFP_INDEX_START)
 		);
 		$this->addField(
+			(new CWidgetFieldTextBox('sfp_index_list', _('SFP index list (e.g. 21-24,49-51)')))
+				->setDefault('')
+		);
+		$this->addField(
+			(new CWidgetFieldTextBox('combo_fiber_ports', _('Combo ports using SFP (indexes)')))
+				->setDefault('')
+		);
+		$this->addField(
 			(new CWidgetFieldTextBox('in_errors_item_pattern', _('Errors in item pattern')))
 				->setDefault(self::DEFAULT_IN_ERRORS_PATTERN)
 		);

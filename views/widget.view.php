@@ -248,7 +248,10 @@ $make_card = static function(array $port) use ($show_utilization_overlay, $util_
 	$port_desc = trim((string) ($port['description'] ?? ''));
 	$port_link = (string) ($port['link_state'] ?? 'unknown');
 	$port_title = (string) $port['name'].($port_desc !== '' ? ' — '.$port_desc : '');
-	if ($port_link !== 'unknown') {
+	if (!empty($port['combo_inactive'])) {
+		$port_title .= "\n".(!empty($port['is_sfp']) ? _('Combo: copper side is in use') : _('Combo: SFP side is in use'));
+	}
+	elseif ($port_link !== 'unknown') {
 		$port_title .= "\n".($port_link === 'up' ? _('Link up') : _('Link down'));
 	}
 	$port_live_name = $port_title === '' ? 'Port' : str_replace("\n", ' · ', $port_title);

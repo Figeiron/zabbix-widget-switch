@@ -184,6 +184,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 			return;
 		}
 
+		$sfp_index_list = $this->parseIndexList((string) ($this->fields_values['sfp_index_list'] ?? ''));
+		$combo_fiber_ports = $this->parseIndexList((string) ($this->fields_values['combo_fiber_ports'] ?? ''));
+		$regular_port_count = max(0, $layout['total_ports'] - $layout['sfp_ports']);
 		$trigger_meta = $this->loadTriggerMeta($ports);
 		$sfp_start_index = max(1, $layout['total_ports'] - $layout['sfp_ports'] + 1);
 		$wildcard_key_plans = $this->buildWildcardKeyPlans(
@@ -206,11 +209,26 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 		foreach ($ports as $index => &$port) {
 			$port['is_sfp'] = ($layout['sfp_ports'] > 0 && ($index + 1) >= $sfp_start_index);
-			if ($port['is_sfp'] && $sfp_index_start > 0) {
+			$sfp_position = ($index + 1) - $sfp_start_index;
+			$use_index_list = ($port['is_sfp'] && array_key_exists($sfp_position, $sfp_index_list));
+			if ($use_index_list) {
+				$mapped_port_index = $sfp_index_list[$sfp_position];
+			}
+			elseif ($port['is_sfp'] && $sfp_index_start > 0) {
 				$mapped_port_index = $sfp_index_start + (($index + 1) - $sfp_start_index);
 			}
 			else {
 				$mapped_port_index = $port_index_start + $index;
+			}
+			// Combo port: copper and SFP share one SNMP index, so only the side in use shows its data.
+			$is_combo = $port['is_sfp']
+				? ($use_index_list && $mapped_port_index >= $port_index_start
+					&& $mapped_port_index < $port_index_start + $regular_port_count)
+				: in_array($mapped_port_index, array_slice($sfp_index_list, 0, $layout['sfp_ports']), true);
+			$port['combo_inactive'] = $is_combo
+				&& $port['is_sfp'] !== in_array($mapped_port_index, $combo_fiber_ports, true);
+			if ($port['combo_inactive']) {
+				$port['triggerid'] = '';
 			}
 			$triggerid = $port['triggerid'];
 			$meta = $triggerid !== '' ? ($trigger_meta[$triggerid] ?? null) : null;
@@ -292,6 +310,23 @@ class WidgetView extends CControllerDashboardWidgetView {
 					$port_position
 				)
 				: '';
+			if ($use_index_list || $port['combo_inactive']) {
+				foreach ([
+					'traffic_in_item_key' => $traffic_in_pattern,
+					'traffic_out_item_key' => $traffic_out_pattern,
+					'speed_item_key' => $speed_pattern,
+					'speed_item_key_alt' => $speed_pattern_alt,
+					'in_errors_item_key' => $in_errors_pattern,
+					'out_errors_item_key' => $out_errors_pattern,
+					'in_discards_item_key' => $in_discards_pattern,
+					'out_discards_item_key' => $out_discards_pattern,
+					'status_item_key' => $status_pattern
+				] as $item_field => $item_pattern) {
+					$port[$item_field] = $port['combo_inactive']
+						? ''
+						: $this->resolvePortItemKey($item_pattern, $mapped_port_index);
+				}
+			}
 		}
 		unset($port);
 		$traffic_series = $this->loadTrafficSeries($hostid, $ports);
@@ -386,6 +421,10 @@ class WidgetView extends CControllerDashboardWidgetView {
 						? self::LINK_100M_COLOR
 						: self::LINK_1G_COLOR;
 				}
+			}
+			if ($port['combo_inactive'] && $status_pattern !== '') {
+				$port['link_state'] = 'down';
+				$port['active_color'] = self::LINK_DOWN_COLOR;
 			}
 			$port['state_24h'] = $state_bars[$port['triggerid']] ?? [];
 			$in_errors_delta = (float) ($counter_deltas[$port['in_errors_item_key']]['delta'] ?? 0.0);
@@ -789,6 +828,23 @@ class WidgetView extends CControllerDashboardWidgetView {
 		}
 
 		return 0;
+	}
+
+	/** "21-24,49-51" -> [21, 22, 23, 24, 49, 50, 51] */
+	private function parseIndexList(string $value): array {
+		$result = [];
+		foreach (explode(',', $value) as $part) {
+			if (preg_match('/^\s*(\d{1,10})\s*(?:-\s*(\d{1,10})\s*)?$/', $part, $m) !== 1) {
+				continue;
+			}
+			$from = (int) $m[1];
+			$to = isset($m[2]) ? (int) $m[2] : $from;
+			for ($i = $from; $i <= $to && count($result) < self::MAX_SFP_PORTS; $i++) {
+				$result[] = $i;
+			}
+		}
+
+		return $result;
 	}
 
 	private function clamp(int $value, int $min, int $max): int {
